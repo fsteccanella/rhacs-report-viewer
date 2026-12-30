@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RHACS · Vulnerability explorer</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="report-core.js"></script>
+  <script defer src="enrichment-core.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="RHACS vulnerability explorer home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z"/><path d="m8 12 3 3 5-6"/></svg></span><span>RHACS <span class="brand-separator">/</span> <span class="brand-product">Vulnerability explorer</span></span></a>
+    <span class="local-badge"><span class="status-dot"></span> LOCAL WORKSPACE</span>
+  </header>
+  <main>
+    <section class="page-heading" aria-labelledby="page-title">
+      <div><p class="eyebrow">WORKLOAD SECURITY</p><h1 id="page-title">Vulnerability <span>report</span></h1><p class="intro">Review and filter vulnerability findings from RHACS CSV or ZIP exports.</p></div>
+      <div class="privacy-pill"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg><span>Local processing<small>Processed only in this browser</small></span></div>
+    </section>
+
+    <section class="import-panel" id="drop-zone" aria-labelledby="import-title">
+      <div class="import-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg></div>
+      <div class="import-copy"><h2 id="import-title">Import report</h2><p id="import-description">Drop an RHACS CSV or ZIP here, or choose a file.</p><p class="file-name" id="file-name" hidden></p></div>
+      <label class="button primary file-button" id="file-label" for="file-input"><span aria-hidden="true">＋</span> Choose report<input id="file-input" type="file" accept=".csv,.zip,text/csv,application/zip" aria-describedby="import-description privacy-note"></label>
+    </section>
+    <p class="privacy-note" id="privacy-note"><span aria-hidden="true">↳</span> Reports stay in this browser. Optional Red Hat lookups send only the selected CVE identifier after you click Fetch or Refresh. No report upload or automatic enrichment.</p>
+    <div id="status" class="status-message" role="status" aria-live="polite"></div>
+    <div id="error" class="error-message" role="alert" hidden></div>
+
+    <section class="overview" aria-labelledby="overview-title">
+      <div class="section-heading"><h2 id="overview-title">Report overview</h2><span id="overview-caption">SOURCE COUNTS · NO REPORT LOADED</span></div>
+      <div class="stats">
+        <article class="stat"><div class="stat-label">Findings <span class="stat-symbol" aria-hidden="true">≋</span></div><strong id="stat-findings">—</strong><span>Source rows · duplicates retained</span></article>
+        <article class="stat"><div class="stat-label">Vulnerability IDs <span class="stat-symbol" aria-hidden="true">⌗</span></div><strong id="stat-cves">—</strong><span>Unique IDs · CVE, GHSA & more</span></article>
+        <article class="stat"><div class="stat-label">Workloads <span class="stat-symbol" aria-hidden="true">▦</span></div><strong id="stat-workloads">—</strong><span>Unique workloads in source</span></article>
+        <article class="stat critical-stat"><div class="stat-label">Critical <span class="stat-dot critical" aria-hidden="true"></span></div><strong id="stat-critical">—</strong><span>Source rows · reported severity</span></article>
+        <article class="stat kev-stat"><div class="stat-label">CISA KEV <span class="stat-dot high" aria-hidden="true"></span></div><strong id="stat-kev">—</strong><span>Source rows · known exploited</span></article>
+        <article class="stat fixable-stat"><div class="stat-label">Fixable <span class="stat-dot fixable" aria-hidden="true"></span></div><strong id="stat-fixable">—</strong><span>Source rows · fix available</span></article>
+      </div>
+      <p class="secondary-summary" id="secondary-summary">Import a report to see image and ransomware counts.</p>
+    </section>
+
+    <section class="findings-section" aria-labelledby="findings-title">
+      <div class="section-heading findings-heading"><div class="heading-with-count"><h2 id="findings-title">Findings explorer</h2><span class="count-badge" id="match-count">0</span></div><button class="button secondary export-button" id="export" aria-describedby="export-help" disabled><span aria-hidden="true">↓</span> Export source CSV</button></div>
+      <p class="export-help" id="export-help">Export includes filtered source rows and original columns only; Red Hat context is not included.</p>
+      <div class="filter-panel">
+        <div class="filter-main"><div class="search-field"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><label class="sr-only" for="search">Search all source fields</label><input id="search" type="search" placeholder="Search ID, component, workload…" autocomplete="off" disabled><kbd aria-hidden="true">/</kbd></div><div class="select-field"><label for="severity">Severity</label><select id="severity" disabled><option value="">All severities</option></select></div><div class="select-field namespace-field"><label for="namespace">Namespace</label><select id="namespace" disabled><option value="">All namespaces</option></select></div><div class="select-field"><label for="fixable">Fix available</label><select id="fixable" disabled><option value="">Any status</option><option value="true">Fixable</option><option value="false">Not fixable</option></select></div></div>
+        <div class="filter-extra"><div class="toggle-filters"><label class="check-filter"><input type="checkbox" id="kev" disabled><span>Known exploited <span class="muted">(KEV)</span></span></label><label class="check-filter"><input type="checkbox" id="ransomware" disabled><span>Ransomware</span></label><div class="epss-filter"><label for="min-epss">Min. EPSS</label><div><input id="min-epss" type="number" min="0" max="100" step="any" placeholder="0" disabled><span>%</span></div></div></div><button id="reset" class="text-button" disabled>Reset filters <span aria-hidden="true">↺</span></button></div>
+      </div>
+      <div class="table-shell">
+        <div class="table-caption"><span id="result-caption">No report loaded</span><span>SELECT AN ID FOR FULL DETAILS <span aria-hidden="true">↗</span></span></div>
+        <div class="table-scroll" id="table-scroll" tabindex="0" role="region" aria-label="Finding results table; scroll horizontally to see all columns">
+          <table><caption class="sr-only">Filtered source findings. Select a vulnerability ID to view its complete source row.</caption><thead><tr><th scope="col">Vulnerability ID</th><th scope="col">Severity</th><th scope="col">Component / version</th><th scope="col">Workload / namespace</th><th scope="col">Fixed in</th><th scope="col" class="numeric">CVSS</th><th scope="col" class="numeric">EPSS</th><th scope="col">KEV</th></tr></thead><tbody id="results-body"></tbody></table>
+        </div>
+        <div class="empty-state" id="empty-state"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="6" y="4" width="20" height="25" rx="3"/><path d="M11 11h10M11 16h10M11 21h5"/></svg></span><h3 id="empty-title">No report loaded</h3><p id="empty-description">Choose an RHACS CSV or ZIP export to view source findings.</p><button class="text-button" id="empty-reset" hidden>Clear all filters <span aria-hidden="true">↗</span></button></div>
+        <div class="pagination"><span id="page-description">No rows to display</span><div class="pagination-controls"><label for="page-size">Rows per page</label><select id="page-size"><option value="50">50</option><option value="100">100</option></select><span id="page-number">Page 0 of 0</span><button class="icon-button" id="previous" aria-label="Previous page" disabled>‹</button><button class="icon-button" id="next" aria-label="Next page" disabled>›</button></div></div>
+      </div>
+    </section>
+    <footer><span><span class="status-dot"></span> Source data processed locally</span><span>Source severity & scores stay unchanged. Red Hat lookups are optional.</span></footer>
+  </main>
+  <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="detail-header"><div><p class="eyebrow">SOURCE FINDING</p><h2 id="detail-title"></h2></div><button class="icon-button" id="close-detail" aria-label="Close finding details">×</button></div><div class="detail-meta" id="detail-meta"></div><p class="detail-note">Exact source values for this row. Identical rows remain separate findings.</p><dl id="detail-fields"></dl>
+    <section class="vendor-context" id="vendor-context" aria-labelledby="vendor-title" aria-busy="false">
+      <div class="vendor-heading"><div><p class="eyebrow">OPTIONAL EXTERNAL CONTEXT</p><h3 id="vendor-title">Red Hat CVE context</h3></div><span class="vendor-cache" id="vendor-cache" hidden></span></div>
+      <p class="vendor-disclosure" id="vendor-disclosure">Fetch or Refresh sends this finding’s CVE identifier to Red Hat. No report, workload, image, or component data is uploaded. Context is kept in memory only and cleared when another report is loaded.</p>
+      <button class="button secondary" id="fetch-vendor" type="button" aria-describedby="vendor-disclosure">Fetch Red Hat context</button>
+      <p class="vendor-status" id="vendor-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <dl id="vendor-fields" hidden></dl>
+      <p class="vendor-caution">Vendor context does not replace source findings. Missing or unavailable context does not mean a workload is unaffected.</p>
+    </section>
+    <div class="detail-footer"><span>Source fields and exports remain unchanged</span><button class="button secondary" id="detail-done">Done</button></div></dialog>
+</body>
+</html>
