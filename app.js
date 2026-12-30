@@ -3,7 +3,7 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const controls = ['search', 'severity', 'namespace', 'fixable', 'kev', 'ransomware', 'min-epss', 'reset'];
-  const state = { rows: [], headers: [], filtered: [], page: 1, pageSize: 50, loaded: false, busy: false, fileName: '' };
+  const state = { rows: [], headers: [], filtered: [], page: 1, pageSize: 50, loaded: false, busy: false, fileName: '', sortKey: '', sortDirection: 'ascending' };
   const format = new Intl.NumberFormat();
   let searchTimer;
   let lastDetailTrigger;
@@ -22,8 +22,62 @@
   const truth = value => String(value || '').trim().toLowerCase() === 'true';
   const display = value => value === undefined || value === null || value === '' ? '—' : String(value);
 
+  const naturalOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const severityOrder = { critical: 0, high: 1, important: 2, moderate: 3, medium: 4, low: 5, negligible: 6, unknown: 7 };
+  const sortFields = {
+    id: ['CVE'], component: ['Component', 'Component Version'],
+    workload: ['Deployment', 'Namespace', 'Cluster'], fixed: ['CVE Fixed In']
+  };
+
+  function numericValue(value) {
+    const source = String(value ?? '').trim();
+    return source !== '' && Number.isFinite(Number(source)) ? Number(source) : null;
+  }
+
+  function flagValue(value) {
+    const source = String(value ?? '').trim().toLowerCase();
+    return source === 'true' ? 1 : source === 'false' ? 0 : null;
+  }
+
+  function sortRows(rows, key, direction) {
+    if (!key) return rows.slice();
+    const sign = direction === 'descending' ? -1 : 1;
+    return rows.slice().sort((a, b) => {
+      if (key === 'cvss' || key === 'epss' || key === 'kev') {
+        const field = key === 'cvss' ? 'CVSS' : key === 'epss' ? 'EPSS Probability Percentage' : 'CISA KEV';
+        const convert = key === 'kev' ? flagValue : numericValue;
+        const left = convert(a[field]);
+        const right = convert(b[field]);
+        // Missing/invalid values stay last regardless of direction; zero is valid.
+        if (left === null || right === null) return left === right ? 0 : left === null ? 1 : -1;
+        return (left - right) * sign;
+      }
+      if (key === 'severity') {
+        const rank = value => severityOrder[String(value ?? '').trim().toLowerCase()] ?? 8;
+        return (rank(a.Severity) - rank(b.Severity)) * sign;
+      }
+      for (const field of sortFields[key]) {
+        const result = naturalOrder.compare(String(a[field] ?? ''), String(b[field] ?? ''));
+        if (result) return result * sign;
+      }
+      return 0;
+    });
+  }
+
+  function updateSortHeaders() {
+    document.querySelectorAll('.sort-button').forEach(button => {
+      const active = button.dataset.sort === state.sortKey;
+      button.closest('th').setAttribute('aria-sort', active ? state.sortDirection : 'none');
+      button.querySelector('.sort-indicator').textContent = active ? (state.sortDirection === 'ascending' ? '↑' : '↓') : '↕';
+      const next = active && state.sortDirection === 'ascending' ? 'descending' : 'ascending';
+      button.setAttribute('aria-label', button.dataset.label + ': ' + (active ? 'sorted ' + state.sortDirection : 'not sorted') + '. Sort ' + next + '.');
+      button.disabled = state.busy || !state.loaded;
+    });
+  }
+
   function setBusy(busy) {
     state.busy = busy;
+    updateSortHeaders();
     $('file-input').disabled = busy;
     $('drop-zone').setAttribute('aria-busy', String(busy));
     controls.forEach(id => { $(id).disabled = busy || !state.loaded; });
@@ -70,7 +124,7 @@
       return;
     }
     epss.removeAttribute('aria-invalid');
-    state.filtered = window.ReportCore.filterRows(state.rows, getFilters());
+    state.filtered = sortRows(window.ReportCore.filterRows(state.rows, getFilters()), state.sortKey, state.sortDirection);
     state.page = 1;
     render();
     $('status').textContent = format.format(state.filtered.length) + ' of ' + format.format(state.rows.length) + ' source rows match.';
@@ -98,6 +152,7 @@
   }
 
   function render() {
+    updateSortHeaders();
     const count = state.filtered.length;
     const pages = Math.ceil(count / state.pageSize);
     state.page = Math.max(1, Math.min(state.page, pages || 1));
@@ -294,6 +349,8 @@
       vendorPending.clear();
       if (enrichmentClient) enrichmentClient.clear();
       if ($('detail-dialog').open) $('detail-dialog').close();
+      state.sortKey = '';
+      state.sortDirection = 'ascending';
       state.rows = report.rows;
       state.headers = report.headers;
       state.fileName = report.fileName || file.name;
@@ -335,6 +392,14 @@
     }
     loadFile(event.dataTransfer.files[0]);
   });
+  document.querySelectorAll('.sort-button').forEach(button => button.addEventListener('click', () => {
+    if (!state.loaded || state.busy) return;
+    if (!$('min-epss').checkValidity()) { $('min-epss').reportValidity(); return; }
+    state.sortDirection = state.sortKey === button.dataset.sort && state.sortDirection === 'ascending' ? 'descending' : 'ascending';
+    state.sortKey = button.dataset.sort;
+    applyFilters();
+    $('status').textContent = format.format(state.filtered.length) + ' matching source rows. Sorted by ' + button.dataset.label + ', ' + state.sortDirection + '.';
+  }));
   $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(applyFilters, 160); });
   ['severity', 'namespace', 'fixable', 'kev', 'ransomware', 'min-epss'].forEach(id => $(id).addEventListener('change', applyFilters));
   $('reset').addEventListener('click', resetFilters);

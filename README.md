@@ -10,7 +10,7 @@ The interface provides:
 
 - Source counts for findings, vulnerability identifiers, workloads, severity, known exploitation, and fix availability.
 - Search across source fields and filters for severity, namespace, fix availability, CISA KEV, ransomware indicators, and minimum EPSS percentage.
-- Paginated results and finding details containing every source field.
+- Paginated results and finding details containing every source field. All eight displayed columns support ascending/descending sorting across filtered results before pagination; sorting persists across filter changes, resets to source order on report replacement, and is reflected in CSV export.
 - CSV export of filtered source rows with their original columns.
 
 ## Source data semantics
